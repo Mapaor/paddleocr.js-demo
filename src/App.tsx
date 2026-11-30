@@ -49,6 +49,22 @@ function App() {
     }
   }, [])
 
+  useEffect(() => {
+    function handlePaste(event: ClipboardEvent) {
+      const file = Array.from(event.clipboardData?.items ?? [])
+        .find((item) => item.type.startsWith('image/'))
+        ?.getAsFile()
+
+      if (file) {
+        event.preventDefault()
+        selectImage(file)
+      }
+    }
+
+    window.addEventListener('paste', handlePaste)
+    return () => window.removeEventListener('paste', handlePaste)
+  })
+
   function selectImage(file: File | undefined) {
     if (!file) return
     if (previewUrl) URL.revokeObjectURL(previewUrl)
@@ -83,8 +99,11 @@ function App() {
 
       <section className="workspace">
         <div className="controls">
-          <label className="upload">
-            <span>{image ? image.name : 'Choose an image'}</span>
+          <label className="upload" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+            event.preventDefault()
+            selectImage(event.dataTransfer.files[0])
+          }}>
+            <span>{image ? image.name : 'Choose, drop, or paste an image (Ctrl+V)'}</span>
             <input type="file" accept="image/*" onChange={(event) => selectImage(event.target.files?.[0])} />
           </label>
           <button type="button" onClick={() => void runOcr()} disabled={!isReady || !image || isRunning}>
