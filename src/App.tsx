@@ -15,6 +15,8 @@ function App() {
   const [status, setStatus] = useState('Loading OCR engine...')
   const [isReady, setIsReady] = useState(false)
   const [isRunning, setIsRunning] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const recognizedText = result?.items.map((item) => item.text).join('\n') ?? ''
 
   useEffect(() => {
     let active = true
@@ -89,6 +91,17 @@ function App() {
     }
   }
 
+  async function copyText() {
+    if (!recognizedText) return
+    try {
+      await navigator.clipboard.writeText(recognizedText)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1800)
+    } catch {
+      setStatus('Could not copy text. Select it and copy manually.')
+    }
+  }
+
   return (
     <main className="app">
       <header className="hero">
@@ -120,11 +133,16 @@ function App() {
           <div className="recognized">
             <div className="section-heading">
               <span>Recognized text</span>
-              {result && <small>{result.metrics.totalMs.toFixed(0)} ms</small>}
+              <div className="heading-actions">
+                {result && <small>{result.metrics.totalMs.toFixed(0)} ms</small>}
+                <button className="copy-button" type="button" onClick={() => void copyText()} disabled={!recognizedText}>
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+              </div>
             </div>
             {result ? (
               result.items.length ? (
-                <ol>{result.items.map((item, index) => <li key={`${item.text}-${index}`}>{item.text}</li>)}</ol>
+                <textarea className="recognized-text" aria-label="Recognized text" readOnly value={recognizedText} />
               ) : <p className="empty">No text was found.</p>
             ) : <p className="empty">Run OCR to see the result.</p>}
           </div>
