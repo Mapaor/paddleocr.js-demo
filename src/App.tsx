@@ -9,6 +9,7 @@ const wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/'
 
 function App() {
   const engine = useRef<OcrEngine | null>(null)
+  const runId = useRef(0)
   const [image, setImage] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const [result, setResult] = useState<OcrResult | null>(null)
@@ -39,7 +40,7 @@ function App() {
         }
         engine.current = ocr
         setIsReady(true)
-        setStatus('Ready. Choose an image to begin.')
+        setStatus('Ready. Choose, drop, or paste an image to begin.')
       })
       .catch((error: unknown) => {
         setStatus(`Could not load OCR: ${error instanceof Error ? error.message : String(error)}`)
@@ -50,6 +51,10 @@ function App() {
       if (engine.current) void engine.current.dispose()
     }
   }, [])
+
+  useEffect(() => {
+    if (image && isReady) void runOcr(image)
+  }, [image, isReady])
 
   useEffect(() => {
     function handlePaste(event: ClipboardEvent) {
@@ -73,21 +78,24 @@ function App() {
     setImage(file)
     setPreviewUrl(URL.createObjectURL(file))
     setResult(null)
-    setStatus('Image selected. Click Run OCR.')
+    setStatus(isReady ? 'Image selected. Recognizing text...' : 'Image selected. OCR will start when the engine is ready...')
   }
 
-  async function runOcr() {
-    if (!engine.current || !image) return
+  async function runOcr(sourceImage: File | null = image) {
+    if (!engine.current || !sourceImage) return
+    const currentRun = ++runId.current
     setIsRunning(true)
     setStatus('Recognizing text...')
     try {
-      const [nextResult] = await engine.current.predict(image)
+      const [nextResult] = await engine.current.predict(sourceImage)
+      if (currentRun !== runId.current) return
       setResult(nextResult)
       setStatus(`Done. Found ${nextResult.items.length} text line${nextResult.items.length === 1 ? '' : 's'}.`)
     } catch (error: unknown) {
+      if (currentRun !== runId.current) return
       setStatus(`OCR failed: ${error instanceof Error ? error.message : String(error)}`)
     } finally {
-      setIsRunning(false)
+      if (currentRun === runId.current) setIsRunning(false)
     }
   }
 
@@ -144,7 +152,7 @@ function App() {
               result.items.length ? (
                 <textarea className="recognized-text" aria-label="Recognized text" readOnly value={recognizedText} />
               ) : <p className="empty">No text was found.</p>
-            ) : <p className="empty">Run OCR to see the result.</p>}
+            ) : <p className="empty">OCR results will appear here automatically.</p>}
           </div>
         </div>
       </section>
